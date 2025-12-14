@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AML Matrix Demo — Fog & Full Brightness</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root {
+      --bg-main: #05070b;
+      --panel-bg: #f6f6f6;
+      --panel-border: #d0d0d0;
+      --text-dark: #111111;
+      --text-light: #f5f5f5;
+
+      --cell-off: #181b20;
+      --cell-active: #f5f5f5;
+      --cell-soft: #d6d6d6;
+      --cell-warn: #ff5858;
+      --cell-highlight: #ffd85a;
+      --blade-office: #ffe46b;
+      --blade-driving: #5df2ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg-main);
+      color: var(--text-light);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    /* 左侧面板：更宽 + 字体放大 */
+    .control-panel {
+      width: 26%;
+      min-width: 320px;
+      max-width: 420px;
+      background: var(--panel-bg);
+      color: var(--text-dark);
+      border-right: 1px solid var(--panel-border);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 18px;
+      gap: 20px;
+      font-size: 16px;
+    }
+
+    .panel-section {
+      border-radius: 12px;
+      border: 1px solid #e0e0e0;
+      padding: 14px 14px;
+      background: #ffffff;
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 8px;
+    }
+
+    .panel-subtext {
+      font-size: 16px;
+      color: #777;
+      line-height: 1.5;
+    }
+
+    .scenario-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .scenario-label { font-size: 17px; font-weight: 500; }
+
+    .toggle-wrapper {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 16px;
+      font-weight: 500;
+    }
+
+    /* 开关整体放大 */
+    .toggle {
+      position: relative;
+      width: 80px;
+      height: 36px;
+      display: inline-block;
+    }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      inset: 0;
+      background-color: #ffd85a;
+      transition: 0.25s;
+      border-radius: 999px;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.08);
+    }
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 28px;
+      width: 28px;
+      left: 4px;
+      top: 4px;
+      background-color: white;
+      transition: 0.25s;
+      border-radius: 999px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.25);
+    }
+    .toggle input:checked + .slider { background-color: #4da3ff; }
+    .toggle input:checked + .slider:before { transform: translateX(40px); }
+
+    .monitor { margin-top: 10px; font-size: 16px; }
+    .monitor-row {
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 4px;
+    }
+    .monitor-label { color: #666; }
+    .monitor-value {
+      font-weight: 600;
+      min-width: 50px;
+      text-align: right;
+    }
+
+    .mode-wrapper { margin-top: 10px; }
+    .mode-slider { width: 100%; }
+
+    .mode-labels {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+      font-size: 14px;
+      color: #666;
+    }
+    .mode-labels span.active {
+      color: #111;
+      font-weight: 600;
+    }
+
+    .shape-row,
+    .density-row,
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 16px;
+    }
+    .shape-select {
+      font-size: 14px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      background: #fafafa;
+    }
+    .density-slider { width: 100%; }
+    .density-label {
+      font-size: 14px;
+      color: #666;
+      margin-top: 6px;
+      line-height: 1.5;
+    }
+
+    .mic-status {
+      margin-top: 6px;
+      font-size: 14px;
+      color: #888;
+    }
+
+    .main {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      position: relative;
+    }
+
+    /* 70% 视口的框：加入 aspect 类控制长宽比 */
+    .matrix-wrapper {
+      max-width: 70vmin;
+      max-height: 70vmin;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .matrix-wrapper.aspect-square {
+      width: 70vmin;
+      height: 70vmin;
+    }
+    .matrix-wrapper.aspect-wide {
+      width: 80vmin;
+      height: 50vmin;
+    }
+    .matrix-wrapper.aspect-tall {
+      width: 50vmin;
+      height: 80vmin;
+    }
+
+    .matrix {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      gap: 3px;
+      padding: 10px;
+      background: radial-gradient(circle at 50% 50%, #1a1f27, #05070b);
+      border-radius: 24px;
+      box-shadow:
+        0 0 30px rgba(0,0,0,0.6),
+        0 0 80px rgba(0,0,0,0.8);
+      transition: opacity 0.2s linear;
+    }
+
+    .cell {
+      background-color: var(--cell-off);
+      border-radius: 7px;
+      transition:
+        background-color 0.18s linear,
+        transform 0.18s linear,
+        box-shadow 0.18s linear;
+    }
+
+    .matrix.shape-square .cell {
+      border-radius: 6px;
+      transform: scale(1);
+    }
+    .matrix.shape-circle .cell {
+      border-radius: 999px;
+      transform: scale(0.9);
+    }
+    .matrix.shape-pill .cell {
+      border-radius: 999px;
+      transform: scaleX(1.6) scaleY(0.8);
+    }
+
+    /* Fog 模式：黑底 + 亮 trace（Active 时） */
+    body.mode-fog .cell.diag-breath {
+      background-color: var(--cell-soft);
+      opacity: 0.7;
+    }
+    body.mode-fog .cell.vertical {
+      background-color: var(--cell-active);
+      box-shadow: 0 0 10px rgba(245,245,245,0.6);
+    }
+    body.mode-fog .cell.horizontal {
+      background-color: #e9e9e9;
+    }
+    body.mode-fog .cell.curve {
+      background-color: #f0f0f0;
+      transform: scale(1.03);
+    }
+
+    .cell.spark {
+      background-color: var(--cell-soft);
+      box-shadow: 0 0 18px rgba(255,255,255,0.95);
+      transform: scale(1.12);
+    }
+    .cell.warn {
+      background-color: var(--cell-warn);
+      box-shadow: 0 0 18px rgba(255,88,88,0.9);
+      transform: scale(1.16);
+    }
+    .cell.blade-office {
+      background-color: var(--blade-office);
+      box-shadow: 0 0 22px rgba(255,228,107,0.95);
+      transform: scale(1.15);
+    }
+    .cell.blade-driving {
+      background-color: var(--blade-driving);
+      box-shadow: 0 0 22px rgba(93,242,255,0.95);
+      transform: scale(1.15);
+    }
+
+    /* Full 模式：满亮底板 + 黑色切割 */
+    body.mode-full .cell {
+      background-color: #f0f0f0;
+    }
+    body.mode-full .cell.diag-breath {
+      background-color: #dedede;
+      opacity: 0.8;
+    }
+    body.mode-full .cell.vertical,
+    body.mode-full .cell.horizontal,
+    body.mode-full .cell.curve {
+      background-color: #05070b;
+      box-shadow: none;
+      transform: scale(1);
+    }
+    body.mode-full .cell.intersection {
+      background-color: #000000 !important;
+      box-shadow: none !important;
+      transform: scale(1) !important;
+    }
+
+    /* curve 在 blade 模式下染成光刀颜色 */
+    body.mode-fog .cell.curve.curve-blade-office,
+    body.mode-full .cell.curve.curve-blade-office {
+      background-color: var(--blade-office);
+      box-shadow: 0 0 22px rgba(255,228,107,0.95);
+    }
+    body.mode-fog .cell.curve.curve-blade-driving,
+    body.mode-full .cell.curve.curve-blade-driving {
+      background-color: var(--blade-driving);
+      box-shadow: 0 0 22px rgba(93,242,255,0.95);
+    }
+
+    /* Idle 星空模式 */
+    .cell.idle-star {
+      background-color: #d6d6d6;
+      box-shadow: 0 0 6px rgba(255,255,255,0.5);
+    }
+    .cell.idle-streak {
+      background-color: #f5f5f5;
+      box-shadow: 0 0 14px rgba(255,255,255,0.95);
+      transform: scale(1.1);
+    }
+    body.mode-full .cell.idle-star {
+      background-color: #d6d6d6;
+    }
+    body.mode-full .cell.idle-streak {
+      background-color: #ffffff;
+    }
+
+    .matrix-caption {
+      position: absolute;
+      bottom: 12px;
+      right: 18px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+
+    @media (max-width: 900px) {
+      .app { flex-direction: column; }
+      .control-panel {
+        width: 100%;
+        max-width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--panel-border);
+        flex-direction: row;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .panel-section { flex: 1 1 230px; }
+      .main { padding: 8px 0 16px; }
+      .matrix-wrapper.aspect-square,
+      .matrix-wrapper.aspect-wide,
+      .matrix-wrapper.aspect-tall {
+        width: 70vmin;
+        height: 70vmin;
+      }
+      .matrix-caption { right: 10px; }
+    }
+  </style>
+</head>
+<body class="mode-fog">
+  <div class="app">
+    <div class="control-panel">
+      <div class="panel-section">
+        <div class="panel-title">Scenario</div>
+        <div class="panel-subtext">
+          Switch between <b>overtime working</b> and <b>mountain driving</b> to feed different fake data into the matrix.
+        </div>
+        <div class="scenario-row">
+          <div class="scenario-label">Mode</div>
+          <div class="toggle-wrapper">
+            <span id="labelOffice">Office</span>
+            <label class="toggle">
+              <input type="checkbox" id="scenarioToggle" />
+              <span class="slider"></span>
+            </label>
+            <span id="labelDriving">Driving</span>
+          </div>
+        </div>
+
+        <div class="monitor">
+          <div class="monitor-row">
+            <span class="monitor-label">Vertical</span>
+            <span class="monitor-value" id="verticalVal">0.00</span>
+          </div>
+          <div class="monitor-row">
+            <span class="monitor-label">Horizontal</span>
+            <span class="monitor-value" id="horizontalVal">0.00</span>
+          </div>
+          <div class="monitor-row">
+            <span class="monitor-label">Curve</span>
+            <span class="monitor-value" id="curveVal">0.00</span>
+          </div>
+          <div class="monitor-row">
+            <span class="monitor-label">Diagonal</span>
+            <span class="monitor-value" id="diagVal">0.00</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel-section">
+        <div class="panel-title">Presence & Form</div>
+        <div class="panel-subtext">
+          Adjust activity level, shape, brightness and frame aspect.
+        </div>
+
+        <div class="mode-wrapper">
+          <input type="range" min="0" max="3" step="1" value="0" id="modeSlider" class="mode-slider" />
+          <div class="mode-labels" id="modeLabels">
+            <span data-index="0" class="active">Observer</span>
+            <span data-index="1">Assistant</span>
+            <span data-index="2">Caregiver</span>
+            <span data-index="3">Energizer</span>
+          </div>
+        </div>
+
+        <div class="shape-row">
+          <span>Cell shape</span>
+          <select id="shapeSelect" class="shape-select">
+            <option value="square">Square</option>
+            <option value="circle">Circle</option>
+            <option value="pill">Pill</option>
+          </select>
+        </div>
+
+        <!-- Frame aspect 调节方形 / 长方形 -->
+        <div class="shape-row">
+          <span>Frame aspect</span>
+          <select id="frameAspectSelect" class="shape-select">
+            <option value="square">Square</option>
+            <option value="wide">Wide</option>
+            <option value="tall">Tall</option>
+          </select>
+        </div>
+
+        <div class="toggle-row">
+          <span>Brightness</span>
+          <label class="toggle" style="width:70px;height:30px;">
+            <input type="checkbox" id="brightnessToggle" />
+            <span class="slider" style="border-radius:999px;"></span>
+          </label>
+        </div>
+
+        <div class="toggle-row">
+          <span>Blade mode</span>
+          <label class="toggle" style="width:70px;height:30px;">
+            <input type="checkbox" id="bladeToggle" />
+            <span class="slider" style="border-radius:999px;"></span>
+          </label>
+        </div>
+
+        <!-- 双 density 滑轨 -->
+        <div class="density-row" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:16px;">
+            <span>Vertical density (rows)</span>
+            <span id="densityRowsInfo">9</span>
+          </div>
+          <input type="range" min="4" max="40" step="1" value="9" id="densityRowSlider" class="density-slider" />
+        </div>
+
+        <div class="density-row" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:16px;">
+            <span>Horizontal density (columns)</span>
+            <span id="densityColsInfo">9</span>
+          </div>
+          <input type="range" min="4" max="40" step="1" value="9" id="densityColSlider" class="density-slider" />
+        </div>
+
+        <div class="density-label">
+          Matrix: <span id="densityMatrixInfo">9 × 9</span><br/>
+          Conceptually 3×3 → 1000×1000. Prototype uses 4–40 per axis for performance and aspect exploration.
+        </div>
+
+        <div class="mic-status" id="micStatus">
+          Mic / camera wake: idle starfield until a loud sound is detected. (If mic blocked, click matrix to wake.)
+        </div>
+      </div>
+    </div>
+
+    <div class="main">
+      <div class="matrix-wrapper aspect-square">
+        <div id="matrix" class="matrix shape-square"></div>
+      </div>
+      <div class="matrix-caption">
+        AML MATRIX — STARFIELD IDLE / FOG / FULL BRIGHTNESS
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let MATRIX_ROWS = 9;
+    let MATRIX_COLS = 9;
+    const DURATION = 30_000;
+
+    const matrixEl = document.getElementById('matrix');
+    const matrixWrapper = document.querySelector('.matrix-wrapper');
+    let cells = [];
+    let lastVerticalBands = [];
+    let idleStreak = null; // 星空模式下的快速线段
+
+    function buildMatrix(rows, cols) {
+      MATRIX_ROWS = rows;
+      MATRIX_COLS = cols;
+      cells = [];
+      lastVerticalBands = [];
+      idleStreak = null;
+      matrixEl.innerHTML = "";
+      matrixEl.style.gridTemplateColumns = `repeat(${MATRIX_COLS}, 1fr)`;
+      matrixEl.style.gridTemplateRows = `repeat(${MATRIX_ROWS}, 1fr)`;
+      for (let r = 0; r < MATRIX_ROWS; r++) {
+        for (let c = 0; c < MATRIX_COLS; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          cell.dataset.row = r;
+          cell.dataset.col = c;
+          matrixEl.appendChild(cell);
+          cells.push(cell);
+        }
+      }
+    }
+
+    buildMatrix(MATRIX_ROWS, MATRIX_COLS);
+
+    const scenarioToggle = document.getElementById('scenarioToggle');
+    const verticalValEl = document.getElementById('verticalVal');
+    const horizontalValEl = document.getElementById('horizontalVal');
+    const curveValEl = document.getElementById('curveVal');
+    const diagValEl = document.getElementById('diagVal');
+    const modeSlider = document.getElementById('modeSlider');
+    const modeLabels = document.getElementById('modeLabels').querySelectorAll('span');
+    const micStatusEl = document.getElementById('micStatus');
+    const shapeSelect = document.getElementById('shapeSelect');
+    const frameAspectSelect = document.getElementById('frameAspectSelect');
+    const bladeToggle = document.getElementById('bladeToggle');
+    const brightnessToggle = document.getElementById('brightnessToggle');
+
+    const densityRowSlider = document.getElementById('densityRowSlider');
+    const densityColSlider = document.getElementById('densityColSlider');
+    const densityRowsInfo = document.getElementById('densityRowsInfo');
+    const densityColsInfo = document.getElementById('densityColsInfo');
+    const densityMatrixInfo = document.getElementById('densityMatrixInfo');
+
+    let isAwake = false;
+    let lastWakeTime = 0;
+    let currentWakeStart = null;
+    let activeLocalT = 0;
+    let activeCycleIndex = 0;
+    const WAKE_DURATION = 35_000;
+    let t0 = performance.now();
+
+    function getPresenceFactor() {
+      const v = parseInt(modeSlider.value, 10);
+      switch (v) {
+        case 0: return 0.5;
+        case 1: return 0.85;
+        case 2: return 1.15;
+        case 3: return 1.5;
+        default: return 1.0;
+      }
+    }
+
+    function isLowDensity() {
+      return Math.min(MATRIX_ROWS, MATRIX_COLS) < 5;
+    }
+
+    modeSlider.addEventListener('input', () => {
+      const current = modeSlider.value;
+      modeLabels.forEach(label => {
+        label.classList.toggle('active', label.dataset.index === current);
+      });
+    });
+
+    shapeSelect.addEventListener('change', () => {
+      matrixEl.classList.remove('shape-square', 'shape-circle', 'shape-pill');
+      matrixEl.classList.add(`shape-${shapeSelect.value}`);
+    });
+
+    // Frame aspect 切换：Square / Wide / Tall
+    frameAspectSelect.addEventListener('change', () => {
+      matrixWrapper.classList.remove('aspect-square', 'aspect-wide', 'aspect-tall');
+      const val = frameAspectSelect.value;
+      if (val === 'square') {
+        matrixWrapper.classList.add('aspect-square');
+      } else if (val === 'wide') {
+        matrixWrapper.classList.add('aspect-wide');
+      } else {
+        matrixWrapper.classList.add('aspect-tall');
+      }
+    });
+
+    brightnessToggle.addEventListener('change', () => {
+      if (brightnessToggle.checked) {
+        document.body.classList.remove('mode-fog');
+        document.body.classList.add('mode-full');
+      } else {
+        document.body.classList.remove('mode-full');
+        document.body.classList.add('mode-fog');
+      }
+    });
+
+    function updateDensityFromSliders() {
+      const rows = parseInt(densityRowSlider.value, 10);
+      const cols = parseInt(densityColSlider.value, 10);
+      densityRowsInfo.textContent = rows;
+      densityColsInfo.textContent = cols;
+      densityMatrixInfo.textContent = `${rows} × ${cols}`;
+      buildMatrix(rows, cols);
+    }
+
+    densityRowSlider.addEventListener('input', updateDensityFromSliders);
+    densityColSlider.addEventListener('input', updateDensityFromSliders);
+
+    /* Idle：黑色星空 + 随机微弱星点 + 偶发极快亮线段 */
+    function renderIdle(time) {
+      const area = MATRIX_ROWS * MATRIX_COLS;
+      const densityFactor = Math.min(1, area / 400); // 越大越接近 1
+
+      // 清空到基础黑色
+      cells.forEach(cell => {
+        cell.className = 'cell';
+        cell.style.opacity = '';
+      });
+
+      // 随机微弱星点（闪烁）
+      const starCount = Math.max(1, Math.round(Math.sqrt(area) / 2));
+      for (let i = 0; i < starCount; i++) {
+        const idx = Math.floor(Math.random() * cells.length);
+        const cell = cells[idx];
+        cell.classList.add('idle-star');
+        const o = 0.15 + Math.random() * 0.35;
+        cell.style.opacity = o.toFixed(2);
+      }
+
+      // 线段：如果有正在飞行的 streak 就继续渲染，否则有一定概率生成一个新的
+      if (idleStreak && time < idleStreak.endTime) {
+        idleStreak.indices.forEach(idx => {
+          if (idx < 0 || idx >= cells.length) return;
+          const cell = cells[idx];
+          cell.classList.remove('idle-star');
+          cell.classList.add('idle-streak');
+          cell.style.opacity = '1';
+        });
+      } else {
+        idleStreak = null;
+        const baseProb = 0.01;
+        const prob = baseProb + 0.05 * densityFactor; // 密度越大越容易出流星
+        if (Math.random() < prob) {
+          const lenMax = 2 + Math.round(densityFactor * 2); // 最高到 4
+          const len = Math.max(2, Math.min(4, 2 + Math.floor(Math.random() * lenMax)));
+          const orientation = Math.floor(Math.random() * 3); // 0=横,1=竖,2=斜
+          let indices = [];
+          let attempts = 0;
+
+          while (indices.length === 0 && attempts < 10) {
+            attempts++;
+            const r0 = Math.floor(Math.random() * MATRIX_ROWS);
+            const c0 = Math.floor(Math.random() * MATRIX_COLS);
+            const temp = [];
+            for (let k = 0; k < len; k++) {
+              let r = r0;
+              let c = c0;
+              if (orientation === 0) {        // 横向
+                c = c0 + k;
+              } else if (orientation === 1) { // 竖向
+                r = r0 + k;
+              } else {                        // 斜向
+                r = r0 + k;
+                c = c0 + k;
+              }
+              if (r < 0 || r >= MATRIX_ROWS || c < 0 || c >= MATRIX_COLS) {
+                temp.length = 0;
+                break;
+              }
+              temp.push(r * MATRIX_COLS + c);
+            }
+            if (temp.length > 0) {
+              indices = temp;
+            }
+          }
+
+          if (indices.length > 0) {
+            idleStreak = {
+              indices,
+              endTime: time + 160 // 极快掠过：约 0.16 秒
+            };
+            idleStreak.indices.forEach(idx => {
+              const cell = cells[idx];
+              cell.classList.remove('idle-star');
+              cell.classList.add('idle-streak');
+              cell.style.opacity = '1';
+            });
+          }
+        }
+      }
+
+      // 轻微整体呼吸感（矩阵整体亮度微微浮动）
+      const softPhase = (time / 1000) * 0.2;
+      const softAlpha = 0.92 + 0.04 * Math.sin(softPhase);
+      matrixEl.style.opacity = softAlpha.toFixed(2);
+    }
+
+    function getFakeData(localT, isDriving, cycleIndex) {
+      const p = localT / DURATION;
+      const phaseShift = cycleIndex * 0.7;
+
+      if (!isDriving) {
+        const vertical = 0.6 + 0.15 * Math.sin(p * Math.PI * 4 + phaseShift);
+        const horizontal = 0.9;
+        const curve = 1.0 - 0.7 * p;
+        const diag = Math.min(1.0, Math.max(0.0, (1.0 - curve) * 1.2));
+        return { vertical, horizontal, curve, diag };
+      } else {
+        const vertical = 0.4 + 0.3 * Math.abs(Math.sin(p * Math.PI * 6 + phaseShift));
+        const horizontal = 0.8 - 0.5 * p;
+        const curve = 0.3 + 0.6 * p;
+        const danger = Math.max(0, (curve * 0.6 + vertical * 0.3 + (1 - horizontal) * 0.8));
+        const diag = Math.min(1.2, danger);
+        return { vertical, horizontal, curve, diag };
+      }
+    }
+
+    function drawVerticalBands(dataVertical, time) {
+      lastVerticalBands = [];
+
+      const baseHeight = Math.max(1, Math.round(dataVertical * MATRIX_ROWS));
+      const vHeight = Math.min(MATRIX_ROWS, Math.round(baseHeight * 1.2));
+      if (vHeight <= 0) return;
+
+      let bandCount = Math.min(8, Math.max(1, Math.round(MATRIX_COLS / 5)));
+
+      let bandWidth = 1;
+      if (MATRIX_COLS >= 8) bandWidth = 2;
+      if (MATRIX_COLS <= 4) bandWidth = 1;
+
+      const step = MATRIX_COLS / (bandCount + 1);
+      const travel = Math.max(0, MATRIX_ROWS - vHeight);
+
+      for (let b = 0; b < bandCount; b++) {
+        const centerCol = Math.round(step * (b + 1) - 0.5);
+
+        let colStart = centerCol - Math.floor((bandWidth - 1) / 2);
+        let colEnd = colStart + bandWidth - 1;
+
+        if (colStart < 0) {
+          colEnd += -colStart;
+          colStart = 0;
+        }
+        if (colEnd >= MATRIX_COLS) {
+          const diff = colEnd - MATRIX_COLS + 1;
+          colStart = Math.max(0, colStart - diff);
+          colEnd = MATRIX_COLS - 1;
+        }
+
+        const speed = 0.4 + 0.3 * dataVertical;
+        const localPhase = (time / 1000) * speed + b * 0.8;
+        const norm = (Math.sin(localPhase) + 1) / 2;
+        const offset = Math.round(travel * norm);
+
+        const rowStart = MATRIX_ROWS - vHeight - offset;
+        const rowEnd = rowStart + vHeight - 1;
+
+        lastVerticalBands.push({
+          bandIndex: b,
+          rowStart,
+          rowEnd,
+          colStart,
+          colEnd
+        });
+
+        for (let r = rowStart; r <= rowEnd; r++) {
+          if (r < 0 || r >= MATRIX_ROWS) continue;
+          for (let c = colStart; c <= colEnd; c++) {
+            if (c < 0 || c >= MATRIX_COLS) continue;
+            const idx = r * MATRIX_COLS + c;
+            cells[idx].classList.add('vertical');
+          }
+        }
+      }
+    }
+
+    function deformVerticalWithHorizontal(dataHorizontal, time) {
+      if (!lastVerticalBands.length) return;
+
+      const instability = 1 - dataHorizontal;
+      if (instability <= 0.01) return;
+
+      const now = time / 1000;
+      const maxOffset = Math.max(
+        1,
+        Math.round(instability * Math.max(1, Math.floor(MATRIX_COLS * 0.25)))
+      );
+
+      const SEGMENT_SEC = 0.9;
+
+      lastVerticalBands.forEach((band, bi) => {
+        const span = band.rowEnd - band.rowStart + 1;
+        if (span <= 0) return;
+
+        const jointsPerBand = Math.max(1, Math.round(1 + instability * 4));
+
+        for (let j = 0; j < jointsPerBand; j++) {
+          const segIndex = Math.floor(
+            (now + bi * 0.7 + j * 0.33) / SEGMENT_SEC
+          );
+
+          const randSeed = (bi * 31 + j * 17 + segIndex * 13) % 97;
+          const normRow = randSeed / 96;
+          const row = band.rowStart + Math.floor(normRow * span);
+          if (row < band.rowStart || row > band.rowEnd) continue;
+
+          const dir = (bi + j + segIndex) % 2 === 0 ? 1 : -1;
+          const oscFactor = 0.4 + 0.6 * instability;
+          const offsetAmount = Math.max(
+            1,
+            Math.round(maxOffset * oscFactor)
+          );
+
+          for (let rr = row - 1; rr <= row + 1; rr++) {
+            if (rr < band.rowStart || rr > band.rowEnd) continue;
+
+            for (let c = band.colStart; c <= band.colEnd; c++) {
+              if (c < 0 || c >= MATRIX_COLS) continue;
+
+              const idxOriginal = rr * MATRIX_COLS + c;
+              const newCol = c + dir * offsetAmount;
+              if (newCol < 0 || newCol >= MATRIX_COLS) continue;
+
+              const idxNew = rr * MATRIX_COLS + newCol;
+
+              cells[idxOriginal].classList.remove('vertical');
+              cells[idxNew].classList.add('horizontal');
+            }
+          }
+        }
+      });
+    }
+
+    function drawCurveWave(dataCurve, time, localT, isDriving, isBladeActive, thick = true) {
+      if (MATRIX_ROWS <= 1 || MATRIX_COLS <= 1) return;
+
+      const maxAmp = Math.floor(MATRIX_ROWS * 0.3);
+      const amplitude = Math.max(1, Math.round(maxAmp * Math.max(0, Math.min(1, dataCurve))));
+
+      const baseRow = Math.floor(MATRIX_ROWS * 0.35);
+
+      const speedColsPerSec = 1.5 + 2.0 * Math.max(0, Math.min(1, dataCurve));
+      const segmentCols = Math.max(4, Math.round(MATRIX_COLS / 3));
+      const scroll = (localT / 1000) * speedColsPerSec;
+
+      for (let c = 0; c < MATRIX_COLS; c++) {
+        const x = c + scroll;
+        let phase = (x / segmentCols) % 1;
+        if (phase < 0) phase += 1;
+
+        let v;
+        if (phase < 0.5) {
+          v = phase / 0.5;
+        } else {
+          v = 1 - (phase - 0.5) / 0.5;
+        }
+
+        const offsetNorm = (v - 0.5) * 2;
+        let row = baseRow + Math.round(offsetNorm * amplitude);
+        row = Math.max(0, Math.min(MATRIX_ROWS - 1, row));
+
+        const rows = [row];
+        if (thick) {
+          if (row - 1 >= 0) rows.push(row - 1);
+          if (row + 1 < MATRIX_ROWS) rows.push(row + 1);
+        }
+
+        rows.forEach(rr => {
+          const idx = rr * MATRIX_COLS + c;
+          const cell = cells[idx];
+          cell.classList.add('curve');
+          if (isBladeActive) {
+            cell.classList.add(isDriving ? 'curve-blade-driving' : 'curve-blade-office');
+          }
+        });
+      }
+    }
+
+    function drawDiagonalField(dataDiag, presence, isDriving, time, allowBlade, lowDensityBladeOnly = false) {
+      const diagStrength = dataDiag * presence;
+      const now = time / 1000;
+
+      const bladeEnabled = bladeToggle.checked && diagStrength > 0.7 && allowBlade;
+      const bladePhase = ((time - t0) % 4000) / 4000;
+      const showBladeNow = bladeEnabled && (!lowDensityBladeOnly ? bladePhase < 0.3 : true);
+
+      if (showBladeNow) {
+        const dim = Math.min(MATRIX_ROWS, MATRIX_COLS);
+        if (!isDriving) {
+          for (let r = 0; r < dim; r++) {
+            const c = r;
+            const idx = r * MATRIX_COLS + c;
+            const cell = cells[idx];
+            cell.className = 'cell blade-office';
+          }
+        } else {
+          for (let r = 0; r < dim; r++) {
+            const c = MATRIX_COLS - 1 - r;
+            if (c < 0) continue;
+            const idx = r * MATRIX_COLS + c;
+            const cell = cells[idx];
+            cell.className = 'cell blade-driving';
+          }
+        }
+      } else {
+        const sparkCount = Math.round(2 + diagStrength * 8);
+        for (let i = 0; i < sparkCount; i++) {
+          const baseSeed = Math.floor(now * 10) + i * 17;
+          const row = baseSeed % MATRIX_ROWS;
+          const col = (baseSeed * 7) % MATRIX_COLS;
+          const len = 2 + Math.floor(diagStrength * 2);
+          for (let k = 0; k < len; k++) {
+            const rr = row + k;
+            const cc = col + k;
+            if (rr < 0 || rr >= MATRIX_ROWS || cc < 0 || cc >= MATRIX_COLS) continue;
+            const idx = rr * MATRIX_COLS + cc;
+            const cell = cells[idx];
+            if (isDriving && diagStrength > 0.7) {
+              cell.classList.add('warn');
+            } else {
+              cell.classList.add('spark');
+            }
+          }
+        }
+      }
+    }
+
+    function markIntersections() {
+      cells.forEach(cell => {
+        const cl = cell.classList;
+        const hasVertical = cl.contains('vertical');
+        const hasHorizontal = cl.contains('horizontal');
+        const hasCurve = cl.contains('curve');
+        const hasDiag =
+          cl.contains('spark') ||
+          cl.contains('warn') ||
+          cl.contains('blade-office') ||
+          cl.contains('blade-driving');
+
+        if (!hasDiag && hasCurve && (hasVertical || hasHorizontal)) {
+          cl.add('intersection');
+        } else {
+          cl.remove('intersection');
+        }
+      });
+    }
+
+    function renderActiveNormal(time, localT, data, isDriving, presence) {
+      const phase = Math.floor(localT / 3000);
+
+      cells.forEach(cell => {
+        cell.className = 'cell';
+        cell.style.opacity = '';
+      });
+      lastVerticalBands = [];
+      idleStreak = null;
+
+      const bladeActive = bladeToggle.checked;
+
+      if (phase >= 0) {
+        drawVerticalBands(data.vertical, time);
+      }
+      if (phase >= 1) {
+        deformVerticalWithHorizontal(data.horizontal, time);
+      }
+      if (phase >= 2) {
+        drawCurveWave(data.curve, time, localT, isDriving, bladeActive, true);
+      }
+      if (phase >= 2) {
+        drawDiagonalField(data.diag, presence, isDriving, time, true, false);
+      }
+
+      markIntersections();
+
+      const softPhase = (time / 1000) * 0.4;
+      const softAlpha = 0.85 + 0.1 * Math.sin(softPhase);
+      matrixEl.style.opacity = softAlpha.toFixed(2);
+    }
+
+    function renderActiveLowDensity(time, localT, data, isDriving, presence) {
+      const segment = Math.floor((localT / DURATION) * 4);
+      cells.forEach(cell => {
+        cell.className = 'cell';
+        cell.style.opacity = '';
+      });
+      lastVerticalBands = [];
+      idleStreak = null;
+
+      const bladeActive = bladeToggle.checked;
+
+      if (segment === 0) {
+        drawVerticalBands(data.vertical, time);
+      } else if (segment === 1) {
+        drawVerticalBands(data.vertical, time);
+        deformVerticalWithHorizontal(data.horizontal, time);
+      } else if (segment === 2) {
+        drawCurveWave(data.curve, time, localT, isDriving, bladeActive, false);
+      } else {
+        drawDiagonalField(data.diag, presence, isDriving, time, true, true);
+      }
+
+      markIntersections();
+
+      const softPhase = (time / 1000) * 0.4;
+      const softAlpha = 0.85 + 0.1 * Math.sin(softPhase);
+      matrixEl.style.opacity = softAlpha.toFixed(2);
+    }
+
+    function renderActive(time, localT, cycleIndex) {
+      const isDriving = scenarioToggle.checked;
+      const presence = getPresenceFactor();
+      const data = getFakeData(localT, isDriving, cycleIndex);
+
+      verticalValEl.textContent   = data.vertical.toFixed(2);
+      horizontalValEl.textContent = data.horizontal.toFixed(2);
+      curveValEl.textContent      = data.curve.toFixed(2);
+      diagValEl.textContent       = data.diag.toFixed(2);
+
+      if (isLowDensity()) {
+        renderActiveLowDensity(time, localT, data, isDriving, presence);
+      } else {
+        renderActiveNormal(time, localT, data, isDriving, presence);
+      }
+    }
+
+    async function initMic() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        micStatusEl.textContent = "Mic / camera wake unavailable. Click the matrix to wake the system.";
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(stream);
+        const analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+        const dataArray = new Uint8Array(analyser.fftSize);
+
+        micStatusEl.textContent = "Mic listening: call loudly or clap to wake the matrix. (Or click the matrix.)";
+
+        setInterval(() => {
+          analyser.getByteTimeDomainData(dataArray);
+          let sum = 0;
+          for (let i = 0; i < dataArray.length; i++) {
+            const v = (dataArray[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / dataArray.length);
+          const threshold = 0.12;
+          if (rms > threshold) {
+            const now = performance.now();
+            if (!isAwake) {
+              isAwake = true;
+              currentWakeStart = now;
+              activeCycleIndex = 0;
+            }
+            lastWakeTime = now;
+          }
+        }, 250);
+      } catch (err) {
+        micStatusEl.textContent = "Mic permission denied. Click the matrix to wake it.";
+      }
+    }
+
+    matrixEl.addEventListener('click', () => {
+      const now = performance.now();
+      if (!isAwake) {
+        isAwake = true;
+        currentWakeStart = now;
+        activeCycleIndex = 0;
+      }
+      lastWakeTime = now;
+    });
+
+    initMic();
+
+    function loop() {
+      const now = performance.now();
+
+      if (isAwake) {
+        if (currentWakeStart === null) {
+          currentWakeStart = now;
+          activeCycleIndex = 0;
+        }
+
+        let elapsed = now - currentWakeStart;
+
+        if (elapsed >= DURATION) {
+          const completed = Math.floor(elapsed / DURATION);
+          activeCycleIndex += completed;
+          currentWakeStart += completed * DURATION;
+          elapsed = now - currentWakeStart;
+        }
+
+        activeLocalT = elapsed;
+      }
+
+      if (isAwake && now - lastWakeTime > WAKE_DURATION) {
+        isAwake = false;
+        currentWakeStart = null;
+        idleStreak = null;
+      }
+
+      if (!isAwake) {
+        renderIdle(now);
+      } else {
+        renderActive(now, activeLocalT, activeCycleIndex);
+      }
+
+      requestAnimationFrame(loop);
+    }
+
+    loop();
+  </script>
+</body>
+</html>
+
